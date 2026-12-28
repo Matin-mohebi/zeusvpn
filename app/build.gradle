@@ -24,33 +24,38 @@ android {
     }
 }
 
-// Non-fatal helper: copy any produced APK to root build/outputs expected by the release workflow
-tasks.named('assembleDebug') {
-    doLast {
-        try {
-            java.util.List candidates = new ArrayList()
-            def collect
-            collect = { java.io.File d ->
-                if (d != null && d.exists()) {
-                    def kids = d.listFiles()
-                    if (kids != null) {
-                        for (def k : kids) {
-                            if (k.isDirectory()) {
-                                collect.call(k)
-                            } else if (k.getName().endsWith('.apk')) {
-                                candidates.add(k)
+// Safe helper: after project evaluation, copy produced APK to root build/outputs for the workflow
+afterEvaluate { proj ->
+    try {
+        proj.tasks.named('assembleDebug') {
+            doLast {
+                try {
+                    java.util.List candidates = new ArrayList()
+                    def collect
+                    collect = { java.io.File d ->
+                        if (d != null && d.exists()) {
+                            def kids = d.listFiles()
+                            if (kids != null) {
+                                for (def k : kids) {
+                                    if (k.isDirectory()) {
+                                        collect.call(k)
+                                    } else if (k.getName().endsWith('.apk')) {
+                                        candidates.add(k)
+                                    }
+                                }
                             }
                         }
                     }
+                    collect.call(new java.io.File(project.rootDir, 'app/build'))
+                    if (!candidates.isEmpty()) {
+                        def dst = new java.io.File(project.rootDir, 'build/outputs/apk/debug/app-debug.apk')
+                        dst.getParentFile().mkdirs()
+                        java.nio.file.Files.copy(candidates.get(0).toPath(), dst.toPath(), java.nio.file.StandardCopyOption.REPLACE_EXISTING)
+                    }
+                } catch (Throwable ignored) {
                 }
             }
-            collect.call(new java.io.File(project.rootDir, 'app/build'))
-            if (!candidates.isEmpty()) {
-                def dst = new java.io.File(project.rootDir, 'build/outputs/apk/debug/app-debug.apk')
-                dst.getParentFile().mkdirs()
-                java.nio.file.Files.copy(candidates.get(0).toPath(), dst.toPath(), java.nio.file.StandardCopyOption.REPLACE_EXISTING)
-            }
-        } catch (Throwable ignored) {
         }
+    } catch (Throwable ignored) {
     }
 }
