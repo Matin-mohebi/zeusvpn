@@ -24,14 +24,16 @@ android {
     }
 }
 
-// Also copy the built APK to root build/outputs so the release workflow finds it
+// Copy the built APK to root build/outputs so the existing release workflow finds it
 tasks.named('assembleDebug') {
     doLast {
-        def srcFile = new File(layout.buildDirectory.get().asFile, 'outputs/apk/debug/app-debug.apk')
-        def dstFile = new File(rootDir, 'build/outputs/apk/debug/app-debug.apk')
-        if (srcFile.exists()) {
-            dstFile.parentFile.mkdirs()
-            dstFile.bytes = srcFile.bytes
+        def src = new File(project.buildDir, 'outputs/apk/debug/app-debug.apk')
+        def dst = new File(project.rootDir, 'build/outputs/apk/debug/app-debug.apk')
+        if (src.exists()) {
+            dst.parentFile.mkdirs()
+            java.nio.file.Files.copy(src.toPath(), dst.toPath(), java.nio.file.StandardCopyOption.REPLACE_EXISTING)
+        } else {
+            throw new GradleException('APK not found at ' + src.absolutePath)
         }
     }
 }
