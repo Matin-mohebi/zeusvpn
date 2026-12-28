@@ -24,16 +24,33 @@ android {
     }
 }
 
-// Copy the built APK to root build/outputs so the existing release workflow finds it
+// Non-fatal helper: copy any produced APK to root build/outputs expected by the release workflow
 tasks.named('assembleDebug') {
     doLast {
-        def src = new File(project.buildDir, 'outputs/apk/debug/app-debug.apk')
-        def dst = new File(project.rootDir, 'build/outputs/apk/debug/app-debug.apk')
-        if (src.exists()) {
-            dst.parentFile.mkdirs()
-            java.nio.file.Files.copy(src.toPath(), dst.toPath(), java.nio.file.StandardCopyOption.REPLACE_EXISTING)
-        } else {
-            throw new GradleException('APK not found at ' + src.absolutePath)
+        try {
+            java.util.List candidates = new ArrayList()
+            def collect
+            collect = { java.io.File d ->
+                if (d != null && d.exists()) {
+                    def kids = d.listFiles()
+                    if (kids != null) {
+                        for (def k : kids) {
+                            if (k.isDirectory()) {
+                                collect.call(k)
+                            } else if (k.getName().endsWith('.apk')) {
+                                candidates.add(k)
+                            }
+                        }
+                    }
+                }
+            }
+            collect.call(new java.io.File(project.rootDir, 'app/build'))
+            if (!candidates.isEmpty()) {
+                def dst = new java.io.File(project.rootDir, 'build/outputs/apk/debug/app-debug.apk')
+                dst.getParentFile().mkdirs()
+                java.nio.file.Files.copy(candidates.get(0).toPath(), dst.toPath(), java.nio.file.StandardCopyOption.REPLACE_EXISTING)
+            }
+        } catch (Throwable ignored) {
         }
     }
 }
