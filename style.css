@@ -102,6 +102,17 @@ textarea::placeholder,input::placeholder{color:var(--dim)}
 .toolbar .spacer{flex:1}
 .filterbox{flex:1;min-width:180px;max-width:320px}
 
+/* ---------- subscriptions ---------- */
+.chkline{display:flex;align-items:center;gap:8px;color:var(--muted);font-size:.84rem;margin-top:12px;cursor:pointer;line-height:1.7}
+.chkline input{width:17px;height:17px;accent-color:var(--accent);flex-shrink:0}
+.sublist{display:flex;flex-direction:column;gap:10px}
+.sub-item{display:flex;align-items:center;justify-content:space-between;gap:12px;flex-wrap:wrap;
+  background:rgba(15,7,32,.65);border:1px solid var(--card-border);border-radius:14px;padding:12px 16px}
+.sub-info{display:flex;flex-direction:column;gap:4px;min-width:200px;flex:1}
+.sub-info b{font-size:.92rem}
+.sub-url{font-size:.78rem;color:var(--dim);direction:ltr;text-align:right;word-break:break-all}
+.sub-acts{display:flex;gap:8px;flex-wrap:wrap}
+
 /* ---------- server cards ---------- */
 .servers{display:grid;grid-template-columns:repeat(auto-fill,minmax(310px,1fr));gap:14px}
 .srv{background:rgba(15,7,32,.65);border:1px solid var(--card-border);border-radius:16px;padding:16px;
@@ -156,7 +167,7 @@ textarea::placeholder,input::placeholder{color:var(--dim)}
 /* ---------- toast ---------- */
 #toast{position:fixed;bottom:24px;left:50%;transform:translateX(-50%) translateY(80px);opacity:0;
   background:linear-gradient(135deg,var(--accent2),var(--accent3));color:#fff;padding:12px 26px;border-radius:14px;
-  font-size:.92rem;z-index:99;transition:.3s;box-shadow:0 10px 30px rgba(124,58,237,.6);max-width:90vw;text-align:center}
+  font-size:.92rem;z-index:99;transition:.3s;box-shadow:0 10px 30px rgba(124,58,247,.6);max-width:90vw;text-align:center}
 #toast.show{transform:translateX(-50%) translateY(0);opacity:1}
 
 footer{text-align:center;color:var(--dim);font-size:.84rem;padding:30px 10px 10px;line-height:2}
