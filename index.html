@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
 <title>⚡ ZeusVPN — مدیریت کانفیگ V2Ray · Happ · V2Box</title>
-<meta name="description" content="ZeusVPN — مدیر کانفیگ با تم بنفش: ایمپورت vmess/vless/trojan/ss/hysteria2/tuic، تست اتصال، QR و ارسال مستقیم به Happ، V2Box و v2rayNG">
+<meta name="description" content="ZeusVPN — مدیر کانفیگ با تم بنفش: ایمپورت vmess/vless/trojan/ss/hysteria2/tuic، مدیریت اشتراک، تست اتصال، QR و ارسال مستقیم به Happ، V2Box و v2rayNG">
 <meta name="theme-color" content="#7c3aed">
 <meta property="og:title" content="⚡ ZeusVPN">
 <meta property="og:description" content="مدیر کانفیگ V2Ray / Happ / V2Box با تم بنفش زئوس">
@@ -30,16 +30,20 @@
   <section class="hero">
     <img class="bigicon" src="icons/icon-512.png" alt="ZeusVPN">
     <h1>Zeus<span>VPN</span></h1>
-    <p>قدرت زئوس در کف دستت — ایمپورت و مدیریت کانفیگ، تست اتصال، ارسال مستقیم به اپ‌ها</p>
+    <p>قدرت زئوس در کف دستت — ایمپورت و مدیریت کانفیگ و اشتراک، تست اتصال، ارسال مستقیم به اپ‌ها</p>
     <div class="pb">
       <span class="pbadge">V2Ray / Xray</span><span class="pbadge">Happ</span>
       <span class="pbadge">V2Box</span><span class="pbadge">v2rayNG</span><span class="pbadge">Hiddify</span>
+    </div>
+    <div class="row" style="justify-content:center;margin-top:18px">
+      <button class="btn primary" id="btnInstall" hidden>📲 نصب اپ روی گوشی</button>
+      <a class="btn ghost" href="https://github.com/Matin-mohebi/zeusvpn/releases/tag/zeusvpn-latest" target="_blank" rel="noopener" style="text-decoration:none">🤖 دانلود APK اندروید</a>
     </div>
   </section>
 
   <section class="stats">
     <div class="stat"><div class="num" id="stTotal">0</div><div class="lbl">کانفیگ</div></div>
-    <div class="stat"><div class="num" id="stOnline">0</div><div class="lbl">آنلاین</div></div>
+    <div class="stat"><div class="num" id="stOnline">0</div><div class="lbl">پاسخگو</div></div>
     <div class="stat"><div class="num" id="stProtos">0</div><div class="lbl">پروتکل</div></div>
   </section>
 
@@ -53,12 +57,13 @@
     </div>
 
     <div id="pane-links" class="pane">
-      <textarea id="taLinks" placeholder="لینک‌های کانفیگ را اینجا بچسبان (هر خط یکی):
+      <textarea id="taLinks" placeholder="لینک‌های کانفیگ را اینجا بچسبان (هر خط یکی) یا لینک اشتراک را مستقیم بچسبان:
 vmess://...
 vless://...
 trojan://...
 ss://...
-hysteria2://..."></textarea>
+hysteria2://...
+یا https://example.com/sub"></textarea>
       <div class="row" style="margin-top:12px">
         <button class="btn primary" id="btnAdd">⚡ افزودن کانفیگ‌ها</button>
         <input type="file" id="fileImport" accept=".txt,.conf,.json,text/plain" hidden>
@@ -71,9 +76,9 @@ hysteria2://..."></textarea>
         <input type="url" id="inSub" placeholder="https://example.com/sub">
         <button class="btn primary" id="btnSub">📡 دریافت اشتراک</button>
       </div>
+      <label class="chkline"><input type="checkbox" id="chkProxy"> در صورت مسدود بودن CORS، استفاده از پروکسی کمکی (لینک اشتراک برای آن سرویس ارسال می‌شود)</label>
       <p style="color:var(--dim);font-size:.82rem;margin-top:10px;line-height:1.9">
-        اگر سرور اشتراک اجازه‌ی دسترسی مستقیم (CORS) ندهد، به‌صورت خودکار از پروکسی کمکی استفاده می‌شود؛
-        در بدترین حالت لینک را در مرورگر باز کن، متن را کپی کن و در تب «لینک کانفیگ» بچسبان.
+        اگر پروکسی کمکی خاموش باشد، فقط مستقیم از لینک اشتراک خوانده می‌شود. در حالت آفلاین یا خطا، متن اشتراک را در مرورگر کپی کن و در تب «لینک کانفیگ» بچسبان.
       </p>
     </div>
 
@@ -85,17 +90,32 @@ hysteria2://..."></textarea>
     </div>
   </section>
 
+  <!-- Subscriptions -->
+  <section class="card" id="subSection" hidden>
+    <h2><span class="em">📡</span> اشتراک‌های من</h2>
+    <div id="subList" class="sublist"></div>
+    <div class="row" style="margin-top:12px">
+      <button class="btn ghost" id="btnUpdateAllSubs">🔄 به‌روزرسانی همه اشتراک‌ها</button>
+    </div>
+  </section>
+
   <!-- Toolbar -->
   <section class="card">
     <h2><span class="em">🛠</span> ابزارها</h2>
     <div class="toolbar">
       <button class="btn primary" id="btnTestAll">📶 تست همه</button>
-      <button class="btn ghost" id="btnExpSub">📤 خروجی اشتراک</button>
+      <button class="btn ghost" id="btnSort">⚡ مرتب‌سازی بر اساس سرعت</button>
+      <button class="btn ghost" id="btnExpSub">📤 خروجی اشتراک (فایل)</button>
+      <button class="btn ghost" id="btnCopySub">📋 کپی متن اشتراک</button>
       <button class="btn ghost" id="btnExpJson">🧾 خروجی JSON</button>
+      <button class="btn ghost" id="btnBackup">💾 پشتیبان‌گیری</button>
+      <button class="btn ghost" id="btnRestore">♻️ بازیابی</button>
+      <input type="file" id="fileRestore" accept=".json,application/json" hidden>
       <div class="spacer"></div>
       <input type="text" class="filterbox" id="inFilter" placeholder="🔍 جستجو...">
       <button class="btn danger" id="btnClear">🗑 پاک‌سازی همه</button>
     </div>
+    <p style="color:var(--dim);font-size:.8rem">نکته: «پاسخگو» یعنی پورت سرور پاسخ می‌دهد و تضمین اتصال تونل VPN نیست — اتصال واقعی توسط اپ کلاینت سنجیده می‌شود.</p>
   </section>
 
   <!-- Servers -->
@@ -115,7 +135,7 @@ hysteria2://..."></textarea>
       <div class="step">
         <div class="n">۱</div>
         <h3>نصب ZeusVPN روی گوشی</h3>
-        <p>این صفحه را با <b>Chrome اندروید</b> باز کن → منوی سه‌نقطه → <b>«Add to Home screen»</b>. حالا ZeusVPN مثل یک اپ واقعی روی گوشی‌ات نصب می‌شود (PWA).</p>
+        <p>از دکمه بالای صفحه <b>«دانلود APK اندروید»</b> را بزن و فایل را نصب کن (در صورت اجازه نصب از منابع ناشناس). یا در Chrome اندروید «Add to Home screen» را بزن.</p>
       </div>
       <div class="step">
         <div class="n">۲</div>
@@ -130,14 +150,14 @@ hysteria2://..."></textarea>
       <div class="step">
         <div class="n">۳</div>
         <h3>ارسال کانفیگ به اپ</h3>
-        <p>روی هر سرور دکمه <b>QR</b> را بزن و با اپ اسکن کن، یا از دکمه‌های Happ / V2Box / v2rayNG / Hiddify استفاده کن تا کانفیگ مستقیم داخل اپ باز شود. اتصال نهایی توسط خود اپ انجام می‌شود.</p>
+        <p>روی «اتصال» بزن و اپ مقصد را انتخاب کن: لینک به‌صورت خودکار کپی می‌شود و اپ باز می‌شود. اگر داخل اپ ایمپورت خودکار نشد، گزینه <b>Import from Clipboard</b> را بزن. یا با QR اسکن کن.</p>
       </div>
     </div>
   </section>
 
   <footer>
     ⚡ ZeusVPN — مدیریت کانفیگ شخصی · این صفحه هیچ سروری ارائه نمی‌دهد و فقط کانفیگ‌های خودت را مدیریت و به کلاینت‌ها منتقل می‌کند.<br>
-    ساخت‌شده با 💜 — قوانین محل زندگی‌ات را رعایت کن.
+    داده‌ها فقط در حافظه دستگاه خودت (localStorage) ذخیره می‌شوند · ساخت‌شده با 💜
   </footer>
 </div>
 
@@ -146,9 +166,11 @@ hysteria2://..."></textarea>
   <div class="box">
     <h3 id="qrTitle">اشتراک‌گذاری کانفیگ</h3>
     <div id="qrbox"></div>
+    <p style="color:var(--dim);font-size:.8rem;text-align:center;margin-bottom:12px">با زدن هر اپ، لینک کپی شده و اپ مقصد باز می‌شود</p>
     <div class="applinks" id="appLinks"></div>
     <div class="row" style="margin-top:14px;justify-content:center">
       <button class="btn ghost" id="btnCopyRaw">📋 کپی لینک</button>
+      <button class="btn ghost" id="btnShareRaw">📲 اشتراک‌گذاری</button>
       <button class="btn primary" id="btnCloseModal">بستن</button>
     </div>
   </div>
