@@ -23,3 +23,15 @@ android {
         targetCompatibility JavaVersion.VERSION_17
     }
 }
+
+// Also copy the built APK to root build/outputs so the release workflow finds it
+tasks.named('assembleDebug') {
+    doLast {
+        def srcFile = new File(layout.buildDirectory.get().asFile, 'outputs/apk/debug/app-debug.apk')
+        def dstFile = new File(rootDir, 'build/outputs/apk/debug/app-debug.apk')
+        if (srcFile.exists()) {
+            dstFile.parentFile.mkdirs()
+            dstFile.bytes = srcFile.bytes
+        }
+    }
+}
