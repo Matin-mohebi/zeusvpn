@@ -162,6 +162,7 @@ jobs:
 
   checksums:
     name: SHA256SUMS
+    if: always()
     needs: [windows, macos-arm64, macos-x64, linux, android, web]
     runs-on: ubuntu-latest
     steps:
@@ -178,7 +179,7 @@ jobs:
 
   release:
     name: Publish GitHub Release
-    if: github.ref == 'refs/heads/main' || startsWith(github.ref, 'refs/tags/v')
+    if: always() && (github.ref == 'refs/heads/main' || startsWith(github.ref, 'refs/tags/v'))
     needs: [windows, macos-arm64, macos-x64, linux, android, web, checksums]
     runs-on: ubuntu-latest
     steps:
