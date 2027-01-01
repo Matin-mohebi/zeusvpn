@@ -10,8 +10,10 @@ on:
       - 'gradle.properties'
       - '.github/workflows/android-apk.yml'
       - 'app.js'
+      - 'core.js'
       - 'index.html'
       - 'style.css'
+      - 'scripts/**'
   workflow_dispatch:
 
 permissions:
@@ -35,14 +37,28 @@ jobs:
         with:
           gradle-version: '8.7'
 
-      - name: Copy web app into Android assets
-        run: |
-          mkdir -p app/src/main/assets/www app/src/main/res/drawable
-          cp index.html style.css app.js qrcode.min.js manifest.webmanifest app/src/main/assets/www/
-          cp -r icons app/src/main/assets/www/
-          cp icons/icon-192.png app/src/main/res/drawable/icon.png
+      - name: Set up Go (for libbox core)
+        uses: actions/setup-go@v5
+        with:
+          go-version: '1.23'
 
-      - name: Build APK
+      # sing-box libbox.aar (pinned v1.12.12) is built from source, not
+      # committed; cache it keyed by the build script + pinned version.
+      - name: Cache libbox.aar
+        id: libbox-cache
+        uses: actions/cache@v4
+        with:
+          path: app/libs/libbox.aar
+          key: libbox-v1.12.12-${{ hashFiles('scripts/build-libbox.sh') }}
+
+      - name: Build libbox.aar from pinned sing-box source
+        if: steps.libbox-cache.outputs.cache-hit != 'true'
+        run: bash scripts/build-libbox.sh
+
+      - name: Copy web app into Android assets
+        run: bash scripts/prepare-android-assets.sh
+
+      - name: Build APK (debug-signed)
         run: gradle assembleDebug --no-daemon --stacktrace
 
       - name: Rename APK
@@ -63,5 +79,8 @@ jobs:
           body: |
             فایل ZeusVPN.apk را دانلود و روی گوشی اندروید نصب کن.
             این فایل به‌صورت خودکار از آخرین نسخه شاخه main ساخته شده است.
+            نسخه اندروید با هسته sing-box (libbox) و VpnService تونل واقعی می‌سازد؛
+            اولین اتصال، پنجره مجوز VPN اندروید را نشان می‌دهد.
+            APK با امضای debug ساخته شده است (بدون امضای تجاری).
           files: ZeusVPN.apk
           overwrite_files: true
