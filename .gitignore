@@ -1,0 +1,13 @@
+node_modules/
+desktop/node_modules/
+desktop/web/
+desktop/core/
+desktop/release/
+app/build/
+app/libs/*.aar
+.cache/
+app/src/main/assets/www/
+app/src/main/res/drawable/icon.png
+build/
+*.apk
+.DS_Store

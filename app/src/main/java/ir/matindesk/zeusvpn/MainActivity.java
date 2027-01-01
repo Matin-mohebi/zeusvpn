@@ -17,8 +17,96 @@ import android.webkit.WebViewClient;
 import android.widget.FrameLayout;
 import android.widget.Toast;
 
+import org.json.JSONObject;
+
 public class MainActivity extends Activity {
+    private static final int REQUEST_VPN_CONSENT = 1001;
+    private static final int REQUEST_NOTIFICATIONS = 1002;
+
     private WebView webView;
+    private String pendingConfig;
+    private JSONObject pendingOptions;
+
+    private final VpnState.Listener vpnListener = new VpnState.Listener() {
+        @Override
+        public void onLog(String line) {
+            JSONObject payload = new JSONObject();
+            try { payload.put("message", line); } catch (Exception ignored) {}
+            pushNativeEvent("log", payload.toString());
+        }
+
+        @Override
+        public void onStatusChanged() {
+            pushNativeEvent("status", VpnState.toJson().toString());
+            pushNativeEvent("traffic", VpnState.toJson().toString());
+        }
+    };
+
+    private void pushNativeEvent(String type, String payloadJson) {
+        runOnUiThread(() -> {
+            if (webView == null) return;
+            String js = "window.__zeusNativeEvent && window.__zeusNativeEvent("
+                    + JSONObject.quote(type) + "," + JSONObject.quote(payloadJson) + ")";
+            webView.evaluateJavascript(js, null);
+        });
+    }
+
+    void requestNotificationPermissionIfNeeded() {
+        if (Build.VERSION.SDK_INT >= 33
+                && checkSelfPermission("android.permission.POST_NOTIFICATIONS")
+                        != android.content.pm.PackageManager.PERMISSION_GRANTED) {
+            requestPermissions(
+                    new String[]{"android.permission.POST_NOTIFICATIONS"},
+                    REQUEST_NOTIFICATIONS);
+        }
+    }
+
+    void requestVpnConsent(Intent consentIntent, String configJson, JSONObject options) {
+        pendingConfig = configJson;
+        pendingOptions = options;
+        startActivityForResult(consentIntent, REQUEST_VPN_CONSENT);
+    }
+
+    void startVpnService(String configJson, JSONObject options) {
+        Intent intent = new Intent(this, ZeusVpnService.class);
+        intent.setAction(ZeusVpnService.ACTION_CONNECT);
+        intent.putExtra(ZeusVpnService.EXTRA_CONFIG, configJson);
+        intent.putExtra(ZeusVpnService.EXTRA_NODE_TAG,
+                options != null ? options.optString("nodeTag", "") : "");
+        intent.putExtra(ZeusVpnService.EXTRA_CLASH_PORT,
+                options != null ? options.optInt("clashPort", 19090) : 19090);
+        intent.putExtra(ZeusVpnService.EXTRA_CLASH_SECRET,
+                options != null ? options.optString("clashSecret", "zeusvpn-local")
+                        : "zeusvpn-local");
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
+            startForegroundService(intent);
+        } else {
+            startService(intent);
+        }
+    }
+
+    @Override
+    protected void onActivityResult(int requestCode, int resultCode, Intent data) {
+        super.onActivityResult(requestCode, resultCode, data);
+        if (requestCode != REQUEST_VPN_CONSENT) return;
+        String config = pendingConfig;
+        JSONObject options = pendingOptions;
+        pendingConfig = null;
+        pendingOptions = null;
+        if (resultCode == RESULT_OK && config != null) {
+            VpnState.log("[zeus] VPN consent granted");
+            startVpnService(config, options);
+        } else {
+            VpnState.setError("مجوز VPN داده نشد؛ برای اتصال باید در پنجره‌ی سیستم تأیید کنی");
+            VpnState.log("[zeus] VPN consent denied");
+        }
+    }
+
+    @Override
+    protected void onResume() {
+        super.onResume();
+        pushNativeEvent("status", VpnState.toJson().toString());
+    }
 
     @SuppressLint("SetJavaScriptEnabled")
     @Override
@@ -80,6 +168,9 @@ public class MainActivity extends Activity {
             }
         });
 
+        webView.addJavascriptInterface(new NativeBridge(this), "ZeusNativeAndroid");
+        VpnState.addListener(vpnListener);
+
         setContentView(webView);
         if (savedInstanceState != null) {
             webView.restoreState(savedInstanceState);
@@ -110,6 +201,7 @@ public class MainActivity extends Activity {
 
     @Override
     protected void onDestroy() {
+        VpnState.removeListener(vpnListener);
         if (webView != null) webView.destroy();
         super.onDestroy();
     }
