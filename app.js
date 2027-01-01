@@ -1,11 +1,11 @@
 'use strict';
-/* ============ ZeusVPN App v1.1 ============ */
+/* ============ ZeusVPN App v2.0 — real sing-box client ============ */
 const $ = s => document.querySelector(s);
 const $$ = s => [...document.querySelectorAll(s)];
 const LS_KEY = 'zeusvpn_v1';
 const SET_KEY = 'zeusvpn_settings_v1';
 const state = { servers: [], subs: [] };
-let settings = { allowProxy: false };
+let settings = { allowProxy: false, selectedId: '', mode: 'system-proxy', routing: 'rule', autoSelect: false, autoUpdateHours: 0, lastSubUpdate: 0 };
 
 try { settings = { ...settings, ...JSON.parse(localStorage.getItem(SET_KEY) || '{}') }; } catch (e) {}
 function saveSettings() { try { localStorage.setItem(SET_KEY, JSON.stringify(settings)); } catch (e) {} }
@@ -111,6 +111,7 @@ function parseSS(raw) {
   } catch (e) { return null; }
 }
 function parseLink(raw) {
+  if (window.ZeusCore) return window.ZeusCore.parseLink(raw);
   raw = raw.trim();
   if (raw.startsWith('vmess://')) return parseVmess(raw);
   if (raw.startsWith('vless://')) return parseVless(raw);
@@ -199,7 +200,7 @@ function statusHTML(s) {
 }
 function srvHTML(s) {
   const sec = s.tls === 'tls' ? 'tls' : (s.tls === 'reality' ? 'reality' : '');
-  return `<div class="srv" data-id="${s.id}">
+  return `<div class="srv${settings.selectedId === s.id ? ' selected' : ''}" data-id="${s.id}">
     <div class="head">
       <span class="proto ${esc(s.proto)}">${esc(s.proto.toUpperCase())}</span>
       <span class="name" title="${esc(s.name)}">${esc(s.name)}</span>
@@ -210,7 +211,8 @@ function srvHTML(s) {
       <span class="m">${statusHTML(s)}</span>
     </div>
     <div class="foot">
-      <button class="btn small primary" data-act="open">🚀 اتصال</button>
+      <button class="btn small primary" data-act="connect">${window.__zeusNative ? '⚡ اتصال' : '🚀 ارسال به اپ'}</button>
+      <button class="btn small ghost" data-act="select">${settings.selectedId === s.id ? '✅ انتخاب‌شده' : '🎯 انتخاب'}</button>
       <button class="btn small ghost" data-act="test">📶 تست</button>
       <button class="btn small ghost" data-act="qr">🔳 QR</button>
       <button class="btn small ghost" data-act="copy">📋 کپی</button>
@@ -225,6 +227,8 @@ function onSrvAction(e) {
   const s = state.servers.find(x => x.id === id); if (!s) return;
   switch (e.currentTarget.dataset.act) {
     case 'open': openModal(s); break;
+    case 'select': selectServer(s.id); break;
+    case 'connect': selectServer(s.id); if (window.__zeusNative) toggleConnect(true); else openModal(s); break;
     case 'test': testOne(s); break;
     case 'qr': openModal(s); break;
     case 'copy': copy(s.raw, 'لینک کپی شد ✅'); break;
@@ -397,6 +401,17 @@ function exportSub() {
   toast('فایل اشتراک (Base64) دانلود شد 📤');
 }
 function exportJSON() {
+  if (window.ZeusCore && state.servers.length) {
+    try {
+      const cfg = window.ZeusCore.buildSingBoxConfig(state.servers, {
+        mode: settings.mode, routing: settings.routing, autoSelect: settings.autoSelect,
+        selectedIndex: Math.max(0, state.servers.findIndex(x => x.id === settings.selectedId)),
+        platform: window.__zeusNative ? window.__zeusNative.platform : 'web',
+      });
+      download('zeusvpn-sing-box.json', JSON.stringify(cfg, null, 2));
+      toast('کانفیگ sing-box دانلود شد 🧾'); return;
+    } catch (e) { toast('❌ ساخت کانفیگ sing-box ناموفق بود'); return; }
+  }
   const out = state.servers.map(toOutbound).filter(Boolean);
   if (!out.length) return toast('پروتکل قابل خروجی JSON پیدا نشد');
   download('zeusvpn-config.json', JSON.stringify({ outbounds: out, remarks: 'ZeusVPN' }, null, 2));
@@ -565,3 +580,235 @@ load(); render(); renderSubs(); updateStats();
 if ('serviceWorker' in navigator && location.protocol === 'https:') {
   navigator.serviceWorker.register('./sw.js').catch(() => {});
 }
+/* ============ v2: native bridge + connect ============ */
+function nativeBridge() {
+  if (window.ZeusNative && typeof window.ZeusNative.connect === 'function') return window.ZeusNative;
+  const a = window.ZeusNativeAndroid;
+  if (a && typeof a.connect === 'function') {
+    const parse = (txt, fallback) => { try { return JSON.parse(txt); } catch (e) { return fallback; } };
+    return {
+      platform: 'android',
+      connect: async (configJson, options) => parse(a.connect(configJson, JSON.stringify(options || {})), { ok: false, error: 'bridge error' }),
+      disconnect: async () => parse(a.disconnect(), { ok: true }),
+      status: async () => parse(a.status(), { state: 'disconnected' }),
+      // Android always tunnels via VpnService (TUN); no system-proxy mode.
+      setSystemProxy: async () => (typeof a.setSystemProxy === 'function'
+        ? parse(a.setSystemProxy('false'), { ok: false })
+        : { ok: false, error: 'system proxy is not available on Android (TUN only)' }),
+      // Log/traffic/status arrive via window.__zeusNativeEvent from native.
+      onLog: () => () => {}, onTraffic: () => () => {},
+    };
+  }
+  return null;
+}
+window.__zeusNative = nativeBridge();
+
+const conn = { state: 'disconnected', up: 0, down: 0, upRate: 0, downRate: 0, connections: 0, startedAt: 0, error: '' };
+const trafficHistory = [];
+const logLines = [];
+
+function fmtBytes(n) {
+  n = +n || 0;
+  const units = ['B', 'KB', 'MB', 'GB', 'TB'];
+  let i = 0; while (n >= 1024 && i < units.length - 1) { n /= 1024; i++; }
+  return (i ? n.toFixed(2) : Math.round(n)) + ' ' + units[i];
+}
+function fmtRate(n) { return fmtBytes(n) + '/s'; }
+function selectedServer() {
+  return state.servers.find(s => s.id === settings.selectedId) || state.servers[0] || null;
+}
+function selectServer(id) {
+  settings.selectedId = id; saveSettings(); render(); renderConnect();
+}
+function pushLog(line) {
+  if (!line) return;
+  logLines.push(String(line));
+  if (logLines.length > 300) logLines.splice(0, logLines.length - 300);
+  const box = $('#logBox');
+  if (box) { box.textContent = logLines.join('\n'); box.scrollTop = box.scrollHeight; }
+}
+window.__zeusNativeEvent = function (type, payload) {
+  let data = payload;
+  if (typeof payload === 'string') { try { data = JSON.parse(payload); } catch (e) { data = payload; } }
+  if (type === 'log') pushLog(typeof data === 'string' ? data : (data && data.message) || '');
+  else if (type === 'traffic' && data) { Object.assign(conn, data); renderConnect(); }
+  else if (type === 'status' && data) { Object.assign(conn, data); renderConnect(); }
+};
+function drawChart() {
+  const cv = $('#trafficChart'); if (!cv) return;
+  const ctx = cv.getContext('2d'); const W = cv.width, H = cv.height;
+  ctx.clearRect(0, 0, W, H);
+  const grad = ctx.createLinearGradient(0, 0, 0, H);
+  grad.addColorStop(0, 'rgba(217,70,239,.45)'); grad.addColorStop(1, 'rgba(56,189,248,.05)');
+  const max = Math.max(1024, ...trafficHistory.map(p => Math.max(p.up, p.down)));
+  const line = (key, color, fill) => {
+    if (trafficHistory.length < 2) return;
+    ctx.beginPath();
+    trafficHistory.forEach((p, i) => {
+      const x = (i / (trafficHistory.length - 1)) * W;
+      const y = H - 6 - (p[key] / max) * (H - 18);
+      i ? ctx.lineTo(x, y) : ctx.moveTo(x, y);
+    });
+    ctx.strokeStyle = color; ctx.lineWidth = 2.4; ctx.stroke();
+    if (fill) { ctx.lineTo(W, H); ctx.lineTo(0, H); ctx.closePath(); ctx.fillStyle = grad; ctx.fill(); }
+  };
+  line('down', '#d946ef', true);
+  line('up', '#38bdf8', false);
+}
+function renderConnect() {
+  const btn = $('#btnConnect'); if (!btn) return;
+  const native = window.__zeusNative;
+  const sel = selectedServer();
+  btn.classList.toggle('connected', conn.state === 'connected');
+  btn.classList.toggle('connecting', conn.state === 'connecting' || conn.state === 'disconnecting');
+  btn.setAttribute('aria-pressed', conn.state === 'connected' ? 'true' : 'false');
+  $('#connectLabel').textContent =
+    conn.state === 'connected' ? 'قطع اتصال' :
+    conn.state === 'connecting' ? 'در حال اتصال…' :
+    conn.state === 'disconnecting' ? 'در حال قطع…' : 'اتصال';
+  $('#connectState').textContent =
+    !native ? 'حالت وب — برای اتصال، نسخه نصبی را نصب کن' :
+    conn.state === 'connected' ? '✅ متصل' + (conn.mode === 'tun' ? ' (TUN)' : ' (پروکسی سیستمی)') :
+    conn.state === 'connecting' ? '⏳ در حال برقراری تونل…' :
+    conn.error ? '❌ ' + conn.error : 'قطع — یک سرور انتخاب کن و وصل شو';
+  $('#connectNode').textContent = sel ? `${sel.name} · ${sel.host}:${sel.port} · ${String(sel.proto).toUpperCase()}` : 'سروری انتخاب نشده';
+  $('#trDown').textContent = fmtRate(conn.downRate);
+  $('#trUp').textContent = fmtRate(conn.upRate);
+  $('#trDownTotal').textContent = 'مجموع ' + fmtBytes(conn.down);
+  $('#trUpTotal').textContent = 'مجموع ' + fmtBytes(conn.up);
+  $('#trConns').textContent = (conn.connections || 0) + ' اتصال فعال';
+  $('#trTime').textContent = conn.state === 'connected' && conn.startedAt
+    ? new Date(Date.now() - conn.startedAt).toISOString().slice(11, 19) : '—';
+  $('#webNotice').hidden = !!native;
+  $('#platformNote').textContent = native
+    ? 'پلتفرم: ' + native.platform + ' · هسته: sing-box'
+    : 'پلتفرم: وب (فقط مدیریت کانفیگ)';
+  const modeSel = $('#selMode');
+  if (native && native.platform === 'android') { modeSel.value = 'tun'; modeSel.disabled = true; }
+  drawChart();
+}
+async function refreshNativeStatus() {
+  const native = window.__zeusNative; if (!native) return;
+  try {
+    const st = await native.status();
+    if (st) Object.assign(conn, st);
+  } catch (e) {}
+  trafficHistory.push({ up: conn.upRate || 0, down: conn.downRate || 0 });
+  if (trafficHistory.length > 60) trafficHistory.shift();
+  renderConnect();
+}
+// Poll native status until the tunnel really reaches `target` state.
+// Android connect is asynchronous (VPN consent dialog + service start),
+// so the UI must never show "connected" before the core confirms it.
+async function waitForNativeState(native, target, timeoutMs) {
+  const deadline = Date.now() + timeoutMs;
+  for (;;) {
+    let st = null;
+    try { st = await native.status(); } catch (e) {}
+    if (st && st.state) {
+      Object.assign(conn, st);
+      if (st.state === target) return st;
+      if (target === 'connected' && (st.state === 'error'
+          || (st.state === 'disconnected' && st.error))) {
+        throw new Error(st.error || 'اتصال برقرار نشد');
+      }
+    }
+    if (Date.now() > deadline) {
+      throw new Error(target === 'connected'
+        ? 'اتصال طول کشید و تأیید نشد — لاگ را بررسی کن'
+        : 'قطع اتصال تأیید نشد');
+    }
+    renderConnect();
+    await new Promise(r => setTimeout(r, 500));
+  }
+}
+async function toggleConnect(forceConnect) {
+  const native = window.__zeusNative;
+  if (!native) { toast('🌐 در حالت وب تونل ساخته نمی‌شود — نسخه نصبی را نصب کن'); return; }
+  if (conn.state === 'connected' && !forceConnect) {
+    conn.state = 'disconnecting'; renderConnect();
+    try {
+      await native.disconnect();
+      await waitForNativeState(native, 'disconnected', 15000);
+    } catch (e) {}
+    conn.state = 'disconnected'; conn.upRate = conn.downRate = 0; conn.startedAt = 0;
+    pushLog('[zeus] disconnected'); renderConnect(); toast('اتصال قطع شد');
+    return;
+  }
+  if (conn.state === 'connected' || conn.state === 'connecting') return;
+  const sel = selectedServer();
+  if (!sel) { toast('اول یک کانفیگ اضافه کن 🙂'); return; }
+  if (!window.ZeusCore) { toast('❌ هسته ZeusVPN بارگذاری نشده'); return; }
+  const mode = native.platform === 'android' ? 'tun' : settings.mode;
+  let config;
+  try {
+    config = window.ZeusCore.buildSingBoxConfig(state.servers, {
+      mode, routing: settings.routing, autoSelect: settings.autoSelect,
+      selectedIndex: Math.max(0, state.servers.findIndex(s => s.id === sel.id)),
+      platform: native.platform,
+      // Loopback-only Clash API: desktop + Android read live traffic from it.
+      enableClashApi: true,
+    });
+  } catch (e) { toast('❌ ' + e.message); return; }
+  conn.state = 'connecting'; conn.error = ''; renderConnect();
+  pushLog(`[zeus] connecting to ${sel.name} (${mode}/${settings.routing})…`);
+  try {
+    const res = await native.connect(JSON.stringify(config), {
+      mode, routing: settings.routing, nodeTag: sel.name, mixedPort: 2080,
+      clashPort: 19090, clashSecret: 'zeusvpn-local',
+    });
+    if (res && res.ok === false) throw new Error(res.error || 'connect failed');
+    // Desktop connect resolves after start; Android resolves when the flow
+    // begins (consent dialog may still be open). Either way, only mark
+    // connected once native status confirms the tunnel is up.
+    const st = await waitForNativeState(native, 'connected', 90000);
+    conn.state = 'connected'; conn.mode = mode;
+    conn.startedAt = st.startedAt || Date.now();
+    pushLog('[zeus] connected ⚡'); toast('✅ وصل شدی ⚡');
+  } catch (e) {
+    conn.state = 'disconnected'; conn.error = e.message || String(e);
+    pushLog('[zeus] connect failed: ' + conn.error);
+    toast('❌ اتصال ناموفق: ' + conn.error);
+  }
+  renderConnect();
+  refreshNativeStatus();
+}
+function initConnectUI() {
+  const modeSel = $('#selMode'), routingSel = $('#selRouting'),
+    autoChk = $('#chkAuto'), autoUpd = $('#selAutoUpdate');
+  if (!modeSel) return;
+  modeSel.value = settings.mode || 'system-proxy';
+  routingSel.value = settings.routing || 'rule';
+  autoChk.checked = !!settings.autoSelect;
+  autoUpd.value = String(settings.autoUpdateHours || 0);
+  modeSel.addEventListener('change', () => { settings.mode = modeSel.value; saveSettings(); });
+  routingSel.addEventListener('change', () => { settings.routing = routingSel.value; saveSettings(); });
+  autoChk.addEventListener('change', () => { settings.autoSelect = autoChk.checked; saveSettings(); });
+  autoUpd.addEventListener('change', () => { settings.autoUpdateHours = +autoUpd.value; saveSettings(); scheduleAutoUpdate(); });
+  $('#btnConnect').addEventListener('click', () => toggleConnect(false));
+  $('#btnClearLogs').addEventListener('click', () => { logLines.length = 0; $('#logBox').textContent = ''; });
+  const native = window.__zeusNative;
+  if (native) {
+    if (native.onLog) native.onLog(line => pushLog(typeof line === 'string' ? line : line && line.message));
+    if (native.onTraffic) native.onTraffic(t => { if (t) { Object.assign(conn, t); renderConnect(); } });
+    refreshNativeStatus();
+    setInterval(refreshNativeStatus, 1000);
+  }
+  renderConnect();
+  scheduleAutoUpdate();
+}
+let autoUpdateTimer = null;
+function scheduleAutoUpdate() {
+  clearInterval(autoUpdateTimer);
+  const hours = +settings.autoUpdateHours || 0;
+  if (!hours || !state.subs.length) return;
+  const maybeUpdate = async () => {
+    if (Date.now() - (settings.lastSubUpdate || 0) < hours * 3600 * 1000) return;
+    settings.lastSubUpdate = Date.now(); saveSettings();
+    for (const s of state.subs) await importSub(s.url, { replace: true, quiet: true });
+    pushLog('[zeus] subscriptions auto-updated');
+  };
+  maybeUpdate();
+  autoUpdateTimer = setInterval(maybeUpdate, 10 * 60 * 1000);
+}
+initConnectUI();

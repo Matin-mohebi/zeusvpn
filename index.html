@@ -3,11 +3,11 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
-<title>⚡ ZeusVPN — مدیریت کانفیگ V2Ray · Happ · V2Box</title>
-<meta name="description" content="ZeusVPN — مدیر کانفیگ با تم بنفش: ایمپورت vmess/vless/trojan/ss/hysteria2/tuic، مدیریت اشتراک، تست اتصال، QR و ارسال مستقیم به Happ، V2Box و v2rayNG">
-<meta name="theme-color" content="#7c3aed">
+<title>⚡ ZeusVPN — کلاینت VPN بنفش و سرمه‌ای</title>
+<meta name="description" content="ZeusVPN — کلاینت واقعی sing-box با تم بنفش و سرمه‌ای برای ویندوز، مک، اندروید و لینوکس؛ VLESS/Reality، VMess، Trojan، Shadowsocks، Hysteria2 و TUIC">
+<meta name="theme-color" content="#070b1f">
 <meta property="og:title" content="⚡ ZeusVPN">
-<meta property="og:description" content="مدیر کانفیگ V2Ray / Happ / V2Box با تم بنفش زئوس">
+<meta property="og:description" content="کلاینت VPN با تم بنفش و سرمه‌ای — ویندوز، مک، اندروید، لینوکس">
 <link rel="manifest" href="manifest.webmanifest">
 <link rel="icon" href="icons/icon-192.png">
 <link rel="apple-touch-icon" href="icons/apple-touch-icon.png">
@@ -30,14 +30,13 @@
   <section class="hero">
     <img class="bigicon" src="icons/icon-512.png" alt="ZeusVPN">
     <h1>Zeus<span>VPN</span></h1>
-    <p>قدرت زئوس در کف دستت — ایمپورت و مدیریت کانفیگ و اشتراک، تست اتصال، ارسال مستقیم به اپ‌ها</p>
+    <p>قدرت زئوس در کف دستت — کلاینت واقعی با هسته sing-box، اتصال مستقیم از خود اپ روی گوشی و سیستم</p>
     <div class="pb">
-      <span class="pbadge">V2Ray / Xray</span><span class="pbadge">Happ</span>
-      <span class="pbadge">V2Box</span><span class="pbadge">v2rayNG</span><span class="pbadge">Hiddify</span>
+      <span class="pbadge">sing-box</span><span class="pbadge">VLESS · Reality</span><span class="pbadge">Hysteria2</span><span class="pbadge">TUIC</span><span class="pbadge">TUN</span>
     </div>
     <div class="row" style="justify-content:center;margin-top:18px">
       <button class="btn primary" id="btnInstall" hidden>📲 نصب اپ روی گوشی</button>
-      <a class="btn ghost" href="https://github.com/Matin-mohebi/zeusvpn/releases/tag/zeusvpn-latest" target="_blank" rel="noopener" style="text-decoration:none">🤖 دانلود APK اندروید</a>
+      <a class="btn ghost" href="https://github.com/Matin-mohebi/zeusvpn/releases/latest" target="_blank" rel="noopener" style="text-decoration:none">⬇️ دانلود نسخه نصبی</a>
     </div>
   </section>
 
@@ -45,6 +44,62 @@
     <div class="stat"><div class="num" id="stTotal">0</div><div class="lbl">کانفیگ</div></div>
     <div class="stat"><div class="num" id="stOnline">0</div><div class="lbl">پاسخگو</div></div>
     <div class="stat"><div class="num" id="stProtos">0</div><div class="lbl">پروتکل</div></div>
+  </section>
+
+
+  <!-- Connect -->
+  <section class="card connect-card" id="connectCard">
+    <div class="connect-grid">
+      <div class="connect-main">
+        <button class="connect-btn" id="btnConnect" aria-pressed="false">
+          <span class="connect-icon">⚡</span>
+          <span class="connect-label" id="connectLabel">اتصال</span>
+        </button>
+        <div class="connect-state" id="connectState">قطع — یک سرور انتخاب کن و وصل شو</div>
+        <div class="connect-node" id="connectNode">سروری انتخاب نشده</div>
+      </div>
+      <div class="connect-side">
+        <div class="traffic-row">
+          <div class="traffic-box"><span class="t-lbl">⬇ دانلود</span><b id="trDown">0 B/s</b><small id="trDownTotal">مجموع 0 B</small></div>
+          <div class="traffic-box"><span class="t-lbl">⬆ آپلود</span><b id="trUp">0 B/s</b><small id="trUpTotal">مجموع 0 B</small></div>
+          <div class="traffic-box"><span class="t-lbl">⏱ مدت اتصال</span><b id="trTime">—</b><small id="trConns">0 اتصال فعال</small></div>
+        </div>
+        <canvas id="trafficChart" width="640" height="120" aria-label="نمودار ترافیک"></canvas>
+        <div class="row connect-opts">
+          <label class="opt">حالت اتصال
+            <select id="selMode">
+              <option value="system-proxy">پروکسی سیستمی</option>
+              <option value="tun">TUN — همه ترافیک</option>
+            </select>
+          </label>
+          <label class="opt">مسیریابی
+            <select id="selRouting">
+              <option value="rule">قانون‌محور (ایران مستقیم)</option>
+              <option value="global">سراسری (همه از VPN)</option>
+              <option value="direct">مستقیم</option>
+            </select>
+          </label>
+          <label class="chkline" style="margin:0"><input type="checkbox" id="chkAuto"> انتخاب خودکار سریع‌ترین</label>
+        </div>
+        <p class="web-notice" id="webNotice" hidden>🌐 حالت وب: اینجا فقط مدیریت کانفیگ است و تونل ساخته نمی‌شود. برای اتصال واقعی، نسخه نصبی اندروید، ویندوز، مک یا لینوکس را نصب کن.</p>
+      </div>
+    </div>
+  </section>
+
+  <!-- Settings + logs -->
+  <section class="card">
+    <h2><span class="em">⚙️</span> تنظیمات و لاگ</h2>
+    <div class="row">
+      <label class="opt">به‌روزرسانی خودکار اشتراک
+        <select id="selAutoUpdate">
+          <option value="0">خاموش</option><option value="1">هر ۱ ساعت</option>
+          <option value="6">هر ۶ ساعت</option><option value="12">هر ۱۲ ساعت</option><option value="24">هر ۲۴ ساعت</option>
+        </select>
+      </label>
+      <button class="btn ghost" id="btnClearLogs">🧹 پاک‌کردن لاگ</button>
+      <span class="muted-note" id="platformNote"></span>
+    </div>
+    <div class="logbox" id="logBox" dir="ltr"></div>
   </section>
 
   <!-- Import -->
@@ -130,17 +185,17 @@ hysteria2://...
 
   <!-- Android guide -->
   <section class="card">
-    <h2><span class="em">🤖</span> راهنمای اندروید</h2>
+    <h2><span class="em">📲</span> نصب روی همه پلتفرم‌ها</h2>
     <div class="steps">
       <div class="step">
         <div class="n">۱</div>
-        <h3>نصب ZeusVPN روی گوشی</h3>
-        <p>از دکمه بالای صفحه <b>«دانلود APK اندروید»</b> را بزن و فایل را نصب کن (در صورت اجازه نصب از منابع ناشناس). یا در Chrome اندروید «Add to Home screen» را بزن.</p>
+        <h3>دانلود نسخه نصبی</h3>
+        <p>از بخش Releases گیت‌هاب نسخه سیستم خودت را بگیر: APK اندروید، نصب‌کننده ویندوز، DMG مک یا AppImage/deb لینوکس.</p>
       </div>
       <div class="step">
         <div class="n">۲</div>
-        <h3>نصب کلاینت اتصال</h3>
-        <p>کانفیگ‌ها را با یک کلاینت واقعی اجرا کن:
+        <h3>افزودن کانفیگ یا اشتراک</h3>
+        <p>لینک کانفیگ یا اشتراک خودت را وارد کن. ZeusVPN سرور ارائه نمی‌دهد؛ اگر خواستی، ارسال به کلاینت‌های دیگر هم هنوز هست:
           <a href="https://github.com/Happ-proxy/happ-android/releases" target="_blank" rel="noopener">Happ</a> ·
           <a href="https://github.com/2dust/v2rayNG/releases" target="_blank" rel="noopener">v2rayNG</a> ·
           <a href="https://play.google.com/store/apps/details?id=dev.hexasoftware.v2box" target="_blank" rel="noopener">V2Box</a> ·
@@ -149,14 +204,14 @@ hysteria2://...
       </div>
       <div class="step">
         <div class="n">۳</div>
-        <h3>ارسال کانفیگ به اپ</h3>
-        <p>روی «اتصال» بزن و اپ مقصد را انتخاب کن: لینک به‌صورت خودکار کپی می‌شود و اپ باز می‌شود. اگر داخل اپ ایمپورت خودکار نشد، گزینه <b>Import from Clipboard</b> را بزن. یا با QR اسکن کن.</p>
+        <h3>اتصال</h3>
+        <p>سرور را انتخاب کن و دکمه بزرگ ⚡ اتصال را بزن. روی دسکتاپ بین «پروکسی سیستمی» و «TUN» انتخاب کن؛ روی اندروید مجوز VPN گوشی را تأیید کن.</p>
       </div>
     </div>
   </section>
 
   <footer>
-    ⚡ ZeusVPN — مدیریت کانفیگ شخصی · این صفحه هیچ سروری ارائه نمی‌دهد و فقط کانفیگ‌های خودت را مدیریت و به کلاینت‌ها منتقل می‌کند.<br>
+    ⚡ ZeusVPN v2 — کلاینت sing-box با تم بنفش و سرمه‌ای · هیچ سروری ارائه نمی‌شود؛ با کانفیگ و اشتراک خودت وصل می‌شوی.<br>
     داده‌ها فقط در حافظه دستگاه خودت (localStorage) ذخیره می‌شوند · ساخت‌شده با 💜
   </footer>
 </div>
@@ -179,6 +234,7 @@ hysteria2://...
 <div id="toast"></div>
 
 <script src="qrcode.min.js"></script>
+<script src="core.js"></script>
 <script src="app.js"></script>
 </body>
 </html>

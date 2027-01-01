@@ -1,10 +1,11 @@
 /* ZeusVPN Service Worker v2 — network-first for code, cache fallback offline */
-const CACHE = 'zeusvpn-v2';
+const CACHE = 'zeusvpn-v3';
 const ASSETS = [
   './',
   './index.html',
   './style.css',
   './app.js',
+  './core.js',
   './qrcode.min.js',
   './manifest.webmanifest',
   './icons/icon-192.png',
