@@ -12,6 +12,8 @@
 #     when available; this is the version sing-box's build expects)
 #   - git, network access (clones sing-box, downloads Go modules)
 set -euo pipefail
+export GOTOOLCHAIN="${GOTOOLCHAIN:-auto}"
+echo "go: $(go version 2>/dev/null || echo missing) | java: $(java -version 2>&1 | head -1) | ANDROID_HOME=${ANDROID_HOME:-unset}"
 
 SING_BOX_VERSION="v1.12.12"          # keep in sync with desktop/scripts/fetch-core.js
 GOMOBILE_VERSION="v0.1.8"            # pinned by sing-box Makefile `lib_install`
@@ -48,15 +50,26 @@ if [ ! -f "$ANDROID_HOME/ndk/$NDK_VERSION/source.properties" ]; then
     && SDKMANAGER="$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager"
   if [ -n "$SDKMANAGER" ]; then
     echo "Installing Android NDK $NDK_VERSION ..."
-    yes | "$SDKMANAGER" "ndk;$NDK_VERSION" "platforms;android-34" "build-tools;34.0.0"
-  else
-    fail "NDK $NDK_VERSION not found under $ANDROID_HOME/ndk and no sdkmanager to install it"
+    yes | "$SDKMANAGER" --sdk_root="$ANDROID_HOME" "ndk;$NDK_VERSION" "platforms;android-34" "build-tools;34.0.0" || \
+      echo "warning: sdkmanager NDK install failed; will fall back to a preinstalled NDK if present"
   fi
 fi
-export ANDROID_NDK_HOME="$ANDROID_HOME/ndk/$NDK_VERSION"
+if [ -d "$ANDROID_HOME/ndk/$NDK_VERSION" ]; then
+  export ANDROID_NDK_HOME="$ANDROID_HOME/ndk/$NDK_VERSION"
+else
+  # Fall back to the newest preinstalled NDK (e.g. GitHub-hosted runners
+  # ship one); sing-box builds fine with other r2x NDKs.
+  FALLBACK_NDK="$(ls -d "$ANDROID_HOME"/ndk/* 2>/dev/null | sort -V | tail -1 || true)"
+  [ -n "$FALLBACK_NDK" ] || fail "NDK $NDK_VERSION not found under $ANDROID_HOME/ndk and no preinstalled NDK to fall back to"
+  echo "warning: using preinstalled NDK at $FALLBACK_NDK instead of pinned $NDK_VERSION"
+  export ANDROID_NDK_HOME="$FALLBACK_NDK"
+fi
+export NDK="$ANDROID_NDK_HOME"
+echo "ANDROID_NDK_HOME=$ANDROID_NDK_HOME"
 
 # gomobile + gobind (sagernet fork, pinned) must be in GOPATH/bin.
 GOPATH_BIN="$(go env GOPATH)/bin"
+export PATH="$GOPATH_BIN:$PATH"
 if [ ! -x "$GOPATH_BIN/gomobile" ] || [ ! -x "$GOPATH_BIN/gobind" ]; then
   echo "Installing gomobile/gobind $GOMOBILE_VERSION ..."
   go install -v "github.com/sagernet/gomobile/cmd/gomobile@$GOMOBILE_VERSION"

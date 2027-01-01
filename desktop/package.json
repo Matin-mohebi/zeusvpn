@@ -24,13 +24,79 @@
     "appId": "ir.matindesk.zeusvpn",
     "productName": "ZeusVPN",
     "asar": true,
-    "directories": { "output": "release" },
-    "files": ["main.js", "preload.js", "web/**", "package.json"],
-    "extraResources": [{ "from": "core", "to": "core", "filter": ["sing-box", "sing-box.exe"] }],
+    "directories": {
+      "output": "release"
+    },
+    "files": [
+      "main.js",
+      "preload.js",
+      "web/**",
+      "package.json"
+    ],
+    "extraResources": [
+      {
+        "from": "core",
+        "to": "core",
+        "filter": [
+          "sing-box",
+          "sing-box.exe"
+        ]
+      }
+    ],
     "icon": "../icons/icon-512.png",
-    "win": { "target": [{ "target": "nsis", "arch": ["x64"] }], "artifactName": "ZeusVPN-${version}-windows-${arch}.${ext}" },
-    "nsis": { "oneClick": false, "allowToChangeInstallationDirectory": true, "createDesktopShortcut": true, "createStartMenuShortcut": true, "shortcutName": "ZeusVPN" },
-    "mac": { "target": [{ "target": "dmg", "arch": ["arm64", "x64"] }], "artifactName": "ZeusVPN-${version}-macos-${arch}.${ext}", "identity": null, "hardenedRuntime": false, "category": "public.app-category.utilities" },
-    "linux": { "target": [{ "target": "AppImage", "arch": ["x64"] }, { "target": "deb", "arch": ["x64"] }], "artifactName": "ZeusVPN-${version}-linux-${arch}.${ext}", "category": "Network" }
-  }
+    "win": {
+      "target": [
+        {
+          "target": "nsis",
+          "arch": [
+            "x64"
+          ]
+        }
+      ],
+      "artifactName": "ZeusVPN-${version}-windows-${arch}.${ext}",
+      "signAndEditExecutable": false
+    },
+    "nsis": {
+      "oneClick": false,
+      "allowToChangeInstallationDirectory": true,
+      "createDesktopShortcut": true,
+      "createStartMenuShortcut": true,
+      "shortcutName": "ZeusVPN"
+    },
+    "mac": {
+      "target": [
+        {
+          "target": "dmg",
+          "arch": [
+            "arm64",
+            "x64"
+          ]
+        }
+      ],
+      "artifactName": "ZeusVPN-${version}-macos-${arch}.${ext}",
+      "identity": "-",
+      "hardenedRuntime": false,
+      "category": "public.app-category.utilities"
+    },
+    "linux": {
+      "target": [
+        {
+          "target": "AppImage",
+          "arch": [
+            "x64"
+          ]
+        },
+        {
+          "target": "deb",
+          "arch": [
+            "x64"
+          ]
+        }
+      ],
+      "artifactName": "ZeusVPN-${version}-linux-${arch}.${ext}",
+      "category": "Network",
+      "maintainer": "Matin Mohebi"
+    }
+  },
+  "homepage": "https://github.com/Matin-mohebi/zeusvpn"
 }
