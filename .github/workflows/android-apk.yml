@@ -41,6 +41,7 @@ jobs:
         uses: actions/setup-go@v5
         with:
           go-version: '1.23'
+          cache: false
 
       # sing-box libbox.aar (pinned v1.12.12) is built from source, not
       # committed; cache it keyed by the build script + pinned version.

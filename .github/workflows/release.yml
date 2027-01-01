@@ -10,6 +10,9 @@ on:
 permissions:
   contents: write
 
+env:
+  DEBUG: electron-builder
+
 jobs:
   test:
     name: Core tests
@@ -45,7 +48,7 @@ jobs:
   macos-arm64:
     name: macOS (DMG arm64)
     needs: test
-    runs-on: macos-14
+    runs-on: macos-latest
     defaults:
       run:
         working-directory: desktop
@@ -65,7 +68,7 @@ jobs:
   macos-x64:
     name: macOS (DMG x64)
     needs: test
-    runs-on: macos-13
+    runs-on: macos-latest
     defaults:
       run:
         working-directory: desktop
@@ -121,6 +124,7 @@ jobs:
         uses: actions/setup-go@v5
         with:
           go-version: "1.23"
+          cache: false
       # sing-box libbox.aar (pinned v1.12.12) is built from source, not
       # committed; cache it keyed by the build script + pinned version.
       - name: Cache libbox.aar
